@@ -104,7 +104,8 @@ footer p{margin:7px 0}
 
 /* ===== Live salat tracker ===== */
 .live-section{padding-top:34px}
-.quick-salat{background:linear-gradient(160deg,var(--green),var(--green2) 70%);color:#fff;border:2px solid var(--gold);border-radius:24px;padding:24px;box-shadow:var(--shadow);margin-top:6px}
+.quick-salat{background:linear-gradient(160deg,var(--green),var(--green2) 70%);color:#fff;border:2px solid var(--gold);border-radius:28px;padding:28px;box-shadow:var(--shadow);margin-top:6px}
+.ahle-badge{display:inline-block;margin-top:8px;background:rgba(233,207,122,.18);border:1px solid var(--gold2);color:var(--gold2);font-weight:800;font-size:14px;border-radius:999px;padding:4px 16px}
 .quick-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
 .quick-salat h3{font-size:clamp(22px,4.5vw,30px);color:#fff}
 .quick-date{color:#dcebe0;font-size:15px;margin-top:4px}
@@ -113,10 +114,10 @@ footer p{margin:7px 0}
 .quick-clock small{color:#dcebe0;font-size:13px}
 .next-salat{margin:16px 0;background:rgba(233,207,122,.16);border:1px solid var(--gold2);border-radius:14px;padding:12px 16px;font-size:18px;font-weight:700;color:var(--gold2)}
 .next-salat .countdown{font-variant-numeric:tabular-nums}
-.wakto-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:12px}
-.wakto{background:rgba(255,253,246,.97);color:var(--ink);border-radius:16px;padding:14px 8px;text-align:center;border-top:4px solid var(--gold)}
+.wakto-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.wakto{background:rgba(255,253,246,.97);color:var(--ink);border-radius:18px;padding:18px 8px;text-align:center;border-top:5px solid var(--gold);box-shadow:0 6px 18px rgba(0,0,0,.18)}
 .wakto .w-name{display:block;font-size:15px;font-weight:700;color:var(--green2)}
-.wakto .w-time{display:block;font-family:'Noto Serif Bengali',serif;font-size:23px;font-weight:900;color:var(--ink);font-variant-numeric:tabular-nums}
+.wakto .w-time{display:block;font-family:'Noto Serif Bengali',serif;font-size:clamp(22px,3.4vw,30px);font-weight:900;color:var(--ink);font-variant-numeric:tabular-nums}
 .wakto.current{outline:3px solid var(--gold);background:#fff3cf}
 .wakto.current .w-name::after{content:" ● এখন";color:#b8860b;font-size:12px}
 .wakto.next{outline:3px dashed var(--green3)}
@@ -144,8 +145,9 @@ footer p{margin:7px 0}
 @media(max-width:640px){
   .quick-salat{padding:18px 14px}
   .quick-clock{text-align:left}
-  .wakto-grid{grid-template-columns:repeat(3,1fr)}
-  .wakto .w-time{font-size:19px}
+  .wakto-grid{grid-template-columns:repeat(3,1fr);gap:9px}
+  .wakto{padding:14px 4px}
+  .wakto .w-time{font-size:21px}
   .next-salat{font-size:16px}
 }
 @media(max-width:640px){

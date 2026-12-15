@@ -51,7 +51,7 @@ searchInput.addEventListener('input', () => {
   });
 });
 
-// ===== লাইভ সালাত ট্র্যাকার (ঢাকা সবার আগে, হানাফি + হাম্বলি আসর) =====
+// ===== লাইভ সালাত ট্র্যাকার (ঢাকা সবার আগে, আহলে হাদীস সময়সূচী — school=0) =====
 const bnDigits = s => String(s).replace(/[0-9]/g, d => '০১২৩৪৫৬৭৮৯'[d]);
 const hijriMonthsBn = { Muharram:'মুহাররম', Safar:'সফর', 'Rabiʻ I':'রবিউল আউয়াল', 'Rabiʻ II':'রবিউস সানি', 'Jumada I':'জুমাদাল উলা', 'Jumada II':'জুমাদাস সানি', Rajab:'রজব', 'Shaʻban':'শাবান', Ramadan:'রমজান', Shawwal:'শাওয়াল', 'Dhuʻl-Qiʻdah':'জিলকদ', 'Dhuʻl-Hijjah':'জিলহজ' };
 const bnMonths = ['জানুয়ারি','ফেব্রুয়ারি','মার্চ','এপ্রিল','মে','জুন','জুলাই','আগস্ট','সেপ্টেম্বর','অক্টোবর','নভেম্বর','ডিসেম্বর'];
@@ -81,8 +81,7 @@ function fmt12(hhmm) {
 const toMin = hhmm => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
 
 const CITIES = {
-  dhaka:   { tz:'Asia/Dhaka',  url:'https://api.aladhan.com/v1/timingsByCity?city=Dhaka&country=Bangladesh&method=1&school=1',
-             asrHanbaliUrl:'https://api.aladhan.com/v1/timingsByCity?city=Dhaka&country=Bangladesh&method=1&school=0' },
+  dhaka:   { tz:'Asia/Dhaka',  url:'https://api.aladhan.com/v1/timingsByCity?city=Dhaka&country=Bangladesh&method=1&school=0' },
   makkah:  { tz:'Asia/Riyadh', url:'https://api.aladhan.com/v1/timingsByCity?city=Makkah&country=Saudi%20Arabia&method=4&school=0' },
   madinah: { tz:'Asia/Riyadh', url:'https://api.aladhan.com/v1/timingsByCity?city=Madinah&country=Saudi%20Arabia&method=4&school=0' }
 };
@@ -96,33 +95,14 @@ async function fetchPrayers(city) {
     const data = await res.json();
     const t = data.data.timings;
     const clean = v => String(v).slice(0, 5);
-    let list;
-    if (city === 'dhaka') {
-      let hanbaliAsr = null;
-      try {
-        const r2 = await fetch(cfg.asrHanbaliUrl);
-        if (r2.ok) hanbaliAsr = clean((await r2.json()).data.timings.Asr);
-      } catch (e) { /* হাম্বলি আসর না পেলে শুধু হানাফি দেখাবে */ }
-      list = [
-        { key:'Fajr', name:'ফজর', time:clean(t.Fajr) },
-        { key:'Sunrise', name:'সূর্যোদয়', time:clean(t.Sunrise) },
-        { key:'Dhuhr', name:'যোহর', time:clean(t.Dhuhr) },
-        { key:'AsrHanafi', name:'আসর (হানাফি)', time:clean(t.Asr) }
-      ];
-      if (hanbaliAsr) list.push({ key:'AsrHanbali', name:'আসর (হাম্বলি)', time:hanbaliAsr });
-      list.push({ key:'Maghrib', name:'মাগরিব', time:clean(t.Maghrib) },
-                { key:'Isha', name:'এশা', time:clean(t.Isha) });
-      list.sort((a, b) => toMin(a.time) - toMin(b.time));
-    } else {
-      list = [
-        { key:'Fajr', name:'ফজর', time:clean(t.Fajr) },
-        { key:'Sunrise', name:'সূর্যোদয়', time:clean(t.Sunrise) },
-        { key:'Dhuhr', name:'যোহর', time:clean(t.Dhuhr) },
-        { key:'Asr', name:'আসর (হাম্বলি)', time:clean(t.Asr) },
-        { key:'Maghrib', name:'মাগরিব', time:clean(t.Maghrib) },
-        { key:'Isha', name:'এশা', time:clean(t.Isha) }
-      ];
-    }
+    const list = [
+      { key:'Fajr', name:'ফজর', time:clean(t.Fajr) },
+      { key:'Sunrise', name:'সূর্যোদয়', time:clean(t.Sunrise) },
+      { key:'Dhuhr', name:'যোহর', time:clean(t.Dhuhr) },
+      { key:'Asr', name:'আসর', time:clean(t.Asr) },
+      { key:'Maghrib', name:'মাগরিব', time:clean(t.Maghrib) },
+      { key:'Isha', name:'এশা', time:clean(t.Isha) }
+    ];
     prayerState[city] = { list, day: partsInTz(cfg.tz, new Date()).day, error:false };
   } catch (e) {
     prayerState[city] = { list:null, day:null, error:true };
@@ -213,11 +193,14 @@ setInterval(tickClocks, 1000);
 // নতুন আপডেট যোগের নিয়ম: এই array-র শুরুতে { date, tag, items:[...] } বসাও।
 // tag: 'যাচাই করা' (অফিসিয়াল সূত্র) অথবা 'Lead — যাচাই বাকি' (গ্রুপ/কমিউনিটি)।
 const updateLog = [
+  { date: '১৫ ডিসেম্বর ২০২৬', tag: 'যাচাই করা', items: [
+    'সালাত ট্র্যাকার আপডেট: এখন শুধু আহলে হাদীস সময়সূচী অনুযায়ী ঢাকার ওয়াক্ত দেখানো হয় — আসর একটাই, countdown ও চলমান ওয়াক্তও একই সূচী অনুযায়ী।'
+  ] },
   { date: '১৫ ডিসেম্বর ২০২৬', tag: 'Lead — যাচাই বাকি', items: [
     'মাদ্রাসার মান অংশে ২টি নতুন প্রতিষ্ঠান যোগ: আল-জামি‘আহ আস-সালাফিয়্যাহ (শায়খ আব্দুর রাজ্জাক বিন ইউসুফ; তথ্য: nirf.org.bd) ও দারুল হুদা ইসলামী কমপ্লেক্স, বাঘা, রাজশাহী (ড. মুযাফফর বিন মুহসিন; তথ্য: muzaffarbinmohsin.com) — দুটোই আহলে হাদিস/সালাফি ধারার, থাকা-খাওয়া সরেজমিনে যাচাই বাকি।'
   ] },
   { date: '১৫ ডিসেম্বর ২০২৬', tag: 'যাচাই করা', items: [
-    'লাইভ সালাত ট্র্যাকার চালু: ঢাকার ওয়াক্ত সবার আগে (আসর হানাফি + হাম্বলি দুই হিসাবই), মক্কা-মদিনার লাইভ ঘড়ি, হিজরি তারিখ ও পরবর্তী ওয়াক্তের countdown — Aladhan API থেকে সরাসরি।',
+    'লাইভ সালাত ট্র্যাকার চালু: ঢাকার ওয়াক্ত সবার আগে, মক্কা-মদিনার লাইভ ঘড়ি, হিজরি তারিখ ও পরবর্তী ওয়াক্তের countdown — Aladhan API থেকে সরাসরি।',
     'নতুন অংশ যোগ: হজ ও উমরাহ সেবা চার্ট (বাংলাদেশ + সৌদি), বয়স অনুযায়ী কারিকুলাম, বাংলাদেশের মাদ্রাসার মান যাচাই তালিকা।',
     'প্ল্যাটফর্ম লাইভ: musab-madinah-platform.vercel.app — ছবিসহ বাংলা ডিজাইনে সাজানো হয়েছে।'
   ] }
