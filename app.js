@@ -21,10 +21,11 @@ const bioCount = document.getElementById('bioCount');
 function renderBio() {
   const b = biographies[bioIndex];
   bioCard.innerHTML =
-    '<h3 class="bio-name">' + b.name + '</h3>' +
+    '<div class="bio-avatar" aria-hidden="true">🕌</div>' +
+    '<div><h3 class="bio-name">' + b.name + '</h3>' +
     '<p class="bio-meta">' + b.meta + '</p>' +
     '<p><strong>কোথায় পড়াশোনা করেছেন:</strong> ' + b.study + '</p>' +
-    '<p><strong>মুসাবের জন্য শিক্ষা:</strong> ' + b.lesson + '</p>';
+    '<p><strong>মুসাবের জন্য শিক্ষা:</strong> ' + b.lesson + '</p></div>';
   bioCount.textContent = (bioIndex + 1) + ' / ' + biographies.length;
 }
 document.getElementById('bioPrev').addEventListener('click', () => {
