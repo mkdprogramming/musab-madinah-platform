@@ -50,3 +50,183 @@ searchInput.addEventListener('input', () => {
     el.classList.toggle('hidden-by-search', q !== '' && !el.textContent.includes(q));
   });
 });
+
+// ===== লাইভ সালাত ট্র্যাকার (ঢাকা সবার আগে, হানাফি + হাম্বলি আসর) =====
+const bnDigits = s => String(s).replace(/[0-9]/g, d => '০১২৩৪৫৬৭৮৯'[d]);
+const hijriMonthsBn = { Muharram:'মুহাররম', Safar:'সফর', 'Rabiʻ I':'রবিউল আউয়াল', 'Rabiʻ II':'রবিউস সানি', 'Jumada I':'জুমাদাল উলা', 'Jumada II':'জুমাদাস সানি', Rajab:'রজব', 'Shaʻban':'শাবান', Ramadan:'রমজান', Shawwal:'শাওয়াল', 'Dhuʻl-Qiʻdah':'জিলকদ', 'Dhuʻl-Hijjah':'জিলহজ' };
+const bnMonths = ['জানুয়ারি','ফেব্রুয়ারি','মার্চ','এপ্রিল','মে','জুন','জুলাই','আগস্ট','সেপ্টেম্বর','অক্টোবর','নভেম্বর','ডিসেম্বর'];
+const bnDays = { Sunday:'রবিবার', Monday:'সোমবার', Tuesday:'মঙ্গলবার', Wednesday:'বুধবার', Thursday:'বৃহস্পতিবার', Friday:'শুক্রবার', Saturday:'শনিবার' };
+
+function partsInTz(tz, date) {
+  const p = {};
+  new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour12: false, weekday:'long', day:'numeric', month:'numeric', year:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit' })
+    .formatToParts(date).forEach(x => { p[x.type] = x.value; });
+  p.hour = Number(p.hour) % 24; p.minute = Number(p.minute); p.second = Number(p.second);
+  return p;
+}
+function hijriInTz(tz, date) {
+  try {
+    const p = {};
+    new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { timeZone: tz, day:'numeric', month:'long', year:'numeric' })
+      .formatToParts(date).forEach(x => { p[x.type] = x.value; });
+    const m = hijriMonthsBn[p.month] || p.month;
+    return bnDigits(p.day) + ' ' + m + ' ' + bnDigits(p.year) + ' হিজরি';
+  } catch (e) { return 'হিজরি তারিখ পাওয়া যাচ্ছে না'; }
+}
+function fmt12(hhmm) {
+  const [h, m] = hhmm.split(':').map(Number);
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return bnDigits(h12) + ':' + bnDigits(String(m).padStart(2, '0'));
+}
+const toMin = hhmm => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
+
+const CITIES = {
+  dhaka:   { tz:'Asia/Dhaka',  url:'https://api.aladhan.com/v1/timingsByCity?city=Dhaka&country=Bangladesh&method=1&school=1',
+             asrHanbaliUrl:'https://api.aladhan.com/v1/timingsByCity?city=Dhaka&country=Bangladesh&method=1&school=0' },
+  makkah:  { tz:'Asia/Riyadh', url:'https://api.aladhan.com/v1/timingsByCity?city=Makkah&country=Saudi%20Arabia&method=4&school=0' },
+  madinah: { tz:'Asia/Riyadh', url:'https://api.aladhan.com/v1/timingsByCity?city=Madinah&country=Saudi%20Arabia&method=4&school=0' }
+};
+const prayerState = {}; // city -> { list:[{key,name,time}], fetchedDay }
+
+async function fetchPrayers(city) {
+  const cfg = CITIES[city];
+  try {
+    const res = await fetch(cfg.url);
+    if (!res.ok) throw new Error('api');
+    const data = await res.json();
+    const t = data.data.timings;
+    const clean = v => String(v).slice(0, 5);
+    let list;
+    if (city === 'dhaka') {
+      let hanbaliAsr = null;
+      try {
+        const r2 = await fetch(cfg.asrHanbaliUrl);
+        if (r2.ok) hanbaliAsr = clean((await r2.json()).data.timings.Asr);
+      } catch (e) { /* হাম্বলি আসর না পেলে শুধু হানাফি দেখাবে */ }
+      list = [
+        { key:'Fajr', name:'ফজর', time:clean(t.Fajr) },
+        { key:'Sunrise', name:'সূর্যোদয়', time:clean(t.Sunrise) },
+        { key:'Dhuhr', name:'যোহর', time:clean(t.Dhuhr) },
+        { key:'AsrHanafi', name:'আসর (হানাফি)', time:clean(t.Asr) }
+      ];
+      if (hanbaliAsr) list.push({ key:'AsrHanbali', name:'আসর (হাম্বলি)', time:hanbaliAsr });
+      list.push({ key:'Maghrib', name:'মাগরিব', time:clean(t.Maghrib) },
+                { key:'Isha', name:'এশা', time:clean(t.Isha) });
+      list.sort((a, b) => toMin(a.time) - toMin(b.time));
+    } else {
+      list = [
+        { key:'Fajr', name:'ফজর', time:clean(t.Fajr) },
+        { key:'Sunrise', name:'সূর্যোদয়', time:clean(t.Sunrise) },
+        { key:'Dhuhr', name:'যোহর', time:clean(t.Dhuhr) },
+        { key:'Asr', name:'আসর (হাম্বলি)', time:clean(t.Asr) },
+        { key:'Maghrib', name:'মাগরিব', time:clean(t.Maghrib) },
+        { key:'Isha', name:'এশা', time:clean(t.Isha) }
+      ];
+    }
+    prayerState[city] = { list, day: partsInTz(cfg.tz, new Date()).day, error:false };
+  } catch (e) {
+    prayerState[city] = { list:null, day:null, error:true };
+  }
+  renderPrayers(city);
+}
+
+function nextAndCurrent(city) {
+  const st = prayerState[city];
+  if (!st || !st.list) return null;
+  const now = partsInTz(CITIES[city].tz, new Date());
+  const nowSec = now.hour * 3600 + now.minute * 60 + now.second;
+  const salats = st.list.filter(x => x.key !== 'Sunrise');
+  let next = null, current = null;
+  for (const s of salats) {
+    const sec = toMin(s.time) * 60;
+    if (sec > nowSec && !next) next = { ...s, inSec: sec - nowSec };
+    if (sec <= nowSec) current = s;
+  }
+  if (!next) { const f = salats[0]; next = { ...f, inSec: toMin(f.time) * 60 + 86400 - nowSec }; }
+  if (!current) current = salats[salats.length - 1];
+  return { next, current };
+}
+function countdownText(sec) {
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  return bnDigits(h) + ' ঘণ্টা ' + bnDigits(String(m).padStart(2,'0')) + ' মিনিট ' + bnDigits(String(s).padStart(2,'0')) + ' সেকেন্ড';
+}
+function waktoHtml(city) {
+  const st = prayerState[city];
+  if (!st) return '<p class="loading-note">সালাতের সময় লোড হচ্ছে…</p>';
+  if (st.error || !st.list) return '<p class="loading-note">সালাতের সময় এখন পাওয়া যাচ্ছে না — ইন্টারনেট সংযোগ দেখে পেজ রিফ্রেশ করুন। বানানো সময় দেখানো হয় না।</p>';
+  const nc = nextAndCurrent(city);
+  return st.list.map(s => {
+    const cls = nc && s.key === nc.current.key ? ' current' : (nc && s.key === nc.next.key ? ' next' : '');
+    return '<div class="wakto' + cls + '"><span class="w-name">' + s.name + '</span><span class="w-time">' + fmt12(s.time) + '</span></div>';
+  }).join('');
+}
+function nextHtml(city) {
+  const st = prayerState[city];
+  if (!st) return 'পরবর্তী ওয়াক্তের হিসাব লোড হচ্ছে…';
+  if (st.error || !st.list) return 'পরবর্তী ওয়াক্তের হিসাব এখন পাওয়া যাচ্ছে না।';
+  const nc = nextAndCurrent(city);
+  return '⏳ পরবর্তী ওয়াক্ত: <strong>' + nc.next.name + '</strong> — ' + fmt12(nc.next.time) +
+         ' · বাকি <span class="countdown">' + countdownText(nc.next.inSec) + '</span>';
+}
+function renderPrayers(city) {
+  if (city === 'dhaka') {
+    document.getElementById('dhakaWakto').innerHTML = waktoHtml('dhaka');
+    document.getElementById('dhakaNext').innerHTML = nextHtml('dhaka');
+  }
+  const card = document.querySelector('.live-city[data-city="' + city + '"]');
+  if (card) {
+    card.querySelector('[data-wakto]').innerHTML = waktoHtml(city);
+    card.querySelector('[data-next]').innerHTML = nextHtml(city);
+  }
+}
+function tickClocks() {
+  const now = new Date();
+  for (const city of Object.keys(CITIES)) {
+    const tz = CITIES[city].tz, p = partsInTz(tz, now);
+    const h12 = p.hour % 12 === 0 ? 12 : p.hour % 12;
+    const clock = bnDigits(h12) + ':' + bnDigits(String(p.minute).padStart(2,'0')) + ':' + bnDigits(String(p.second).padStart(2,'0')) +
+                  ' ' + (p.hour < 12 ? 'সকাল' : (p.hour < 18 ? 'বিকেল' : 'রাত'));
+    const greg = (bnDays[p.weekday] || p.weekday) + ', ' + bnDigits(p.day) + ' ' + bnMonths[Number(p.month) - 1] + ' ' + bnDigits(p.year);
+    const hijri = hijriInTz(tz, now);
+    if (city === 'dhaka') {
+      document.getElementById('dhakaClock').textContent = clock;
+      document.getElementById('dhakaGregorian').textContent = greg;
+      document.getElementById('dhakaHijri').textContent = hijri;
+    }
+    const card = document.querySelector('.live-city[data-city="' + city + '"]');
+    if (card) {
+      card.querySelector('[data-clock]').textContent = clock;
+      card.querySelector('[data-gregorian]').textContent = greg;
+      card.querySelector('[data-hijri]').textContent = hijri;
+    }
+    // দিন বদলালে নতুন ওয়াক্ত আনো; না হলে শুধু countdown/highlight হালনাগাদ
+    const st = prayerState[city];
+    if (st && st.list && st.day !== p.day) fetchPrayers(city);
+    else if (st) renderPrayers(city);
+  }
+}
+Object.keys(CITIES).forEach(fetchPrayers);
+tickClocks();
+setInterval(tickClocks, 1000);
+
+// ===== আপডেট লগ — প্রতিদিনের এজেন্ট নতুন entry সবার উপরে যোগ করবে =====
+// নতুন আপডেট যোগের নিয়ম: এই array-র শুরুতে { date, tag, items:[...] } বসাও।
+// tag: 'যাচাই করা' (অফিসিয়াল সূত্র) অথবা 'Lead — যাচাই বাকি' (গ্রুপ/কমিউনিটি)।
+const updateLog = [
+  { date: '১৫ ডিসেম্বর ২০২৬', tag: 'যাচাই করা', items: [
+    'লাইভ সালাত ট্র্যাকার চালু: ঢাকার ওয়াক্ত সবার আগে (আসর হানাফি + হাম্বলি দুই হিসাবই), মক্কা-মদিনার লাইভ ঘড়ি, হিজরি তারিখ ও পরবর্তী ওয়াক্তের countdown — Aladhan API থেকে সরাসরি।',
+    'নতুন অংশ যোগ: হজ ও উমরাহ সেবা চার্ট (বাংলাদেশ + সৌদি), বয়স অনুযায়ী কারিকুলাম, বাংলাদেশের মাদ্রাসার মান যাচাই তালিকা।',
+    'প্ল্যাটফর্ম লাইভ: musab-madinah-platform.vercel.app — ছবিসহ বাংলা ডিজাইনে সাজানো হয়েছে।'
+  ] }
+];
+(function renderLog() {
+  const el = document.getElementById('updateLogList');
+  el.innerHTML = updateLog.map(e =>
+    '<article class="log-entry"><span class="log-date">' + e.date + '</span>' +
+    '<span class="log-tag' + (e.tag.indexOf('Lead') === 0 ? ' lead' : '') + '">' + e.tag + '</span>' +
+    '<ul>' + e.items.map(i => '<li>' + i + '</li>').join('') + '</ul></article>'
+  ).join('');
+  if (updateLog.length) {
+    document.querySelectorAll('.last-update-date').forEach(x => { x.textContent = updateLog[0].date; });
+  }
+})();
